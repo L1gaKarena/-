@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Калькулятор палетов</title>
+<meta name="theme-color" content="#0b6bcb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Палеты">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+/* Один экран-калькулятор: продукты сверху, итог в середине, клавиатура снизу */
+:root{--bg:#eef1f4;--surface:#fff;--ink:#14202b;--muted:#5d6b78;--line:#d5dce3;--accent:#0b6bcb;--on-accent:#fff;--key:#e4e9ee;
+--font:system-ui,-apple-system,"Segoe UI",sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e151c;--surface:#17212b;--ink:#e8eef4;--muted:#93a3b2;--line:#2a3846;--accent:#4aa3ff;--on-accent:#06223f;--key:#223140;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e151c;--surface:#17212b;--ink:#e8eef4;--muted:#93a3b2;--line:#2a3846;--accent:#4aa3ff;--on-accent:#06223f;--key:#223140;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 var(--font);-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="app">
+<style>
+.app{max-width:440px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:14px}
+.app h1{margin:0;font-size:20px;font-weight:600;letter-spacing:.2px}
+.products{display:flex;flex-wrap:wrap;gap:8px}
+.product{flex:1 1 calc(50% - 8px);min-height:56px;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);text-align:left;cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:2px;transition:background .15s,border-color .15s}
+.product b{font-size:17px;font-weight:600;text-transform:capitalize}
+.product small{color:var(--muted);font-size:12.5px}
+.product[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.product[aria-pressed="true"] small{color:inherit;opacity:.85}
+</style>
+<h1>Калькулятор палетов</h1>
+<div class="products" id="products" role="group" aria-label="Продукт"></div>
+
+<style>
+.screen{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.expr{min-height:40px;font:600 30px/1.2 var(--mono);text-align:right;overflow-x:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+.expr.empty{color:var(--muted);font-weight:500;font-size:18px;line-height:2.1}
+.sum{text-align:right;color:var(--muted);font-size:14px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{background:var(--bg);border-radius:12px;padding:10px 8px;text-align:center}
+.tile .n{display:block;font:600 34px/1.1 var(--mono);font-variant-numeric:tabular-nums}
+.tile .l{display:block;margin-top:2px;font-size:13px;color:var(--muted)}
+.tile.zero .n{color:var(--muted);opacity:.55}
+.tile.main .n{color:var(--accent)}
+.says{margin:0;text-align:center;font-weight:500}
+</style>
+<section class="screen" aria-label="Результат">
+  <div class="expr empty" id="expr">Введи коробки</div>
+  <div class="sum" id="sum">&nbsp;</div>
+  <div class="tiles">
+    <div class="tile main" id="t-pallets"><span class="n">0</span><span class="l">палетов</span></div>
+    <div class="tile" id="t-rows"><span class="n">0</span><span class="l">рядов</span></div>
+    <div class="tile" id="t-boxes"><span class="n">0</span><span class="l">коробок</span></div>
+  </div>
+  <p class="says" id="says" aria-live="polite">Итого: 0 коробок</p>
+</section>
+
+<style>
+.pad{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,60px);gap:8px}
+.k{border:0;border-radius:14px;background:var(--key);font:500 26px var(--mono);cursor:pointer;user-select:none;touch-action:manipulation}
+.k:active{filter:brightness(.92);transform:scale(.98)}
+.k.op{background:var(--surface);border:1.5px solid var(--line);font-size:22px}
+.k.plus{background:var(--accent);color:var(--on-accent);grid-column:4;grid-row:3 / span 2;font-size:34px}
+.k.zero{grid-column:1 / span 3}
+</style>
+<div class="pad" id="pad" aria-label="Клавиатура">
+  <button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button>
+  <button class="k op" data-k="back" aria-label="Стереть символ">⌫</button>
+  <button class="k" data-k="4">4</button><button class="k" data-k="5">5</button><button class="k" data-k="6">6</button>
+  <button class="k op" data-k="clear" aria-label="Очистить всё">C</button>
+  <button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button>
+  <button class="k plus" data-k="+" aria-label="Плюс">+</button>
+  <button class="k zero" data-k="0">0</button>
+</div>
+
+<style>
+.settings{border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.settings summary{padding:14px 16px;cursor:pointer;font-weight:500}
+.settings .body{padding:0 16px 16px;display:flex;flex-direction:column;gap:10px}
+.settings p{margin:0;color:var(--muted);font-size:13.5px}
+.row{display:grid;grid-template-columns:1fr 64px 64px 36px;gap:6px;align-items:center}
+.row.head{color:var(--muted);font-size:12px}
+.row input{width:100%;min-width:0;padding:8px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg)}
+.row input[type=number]{text-align:center}
+.row button,.add{border:1.5px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;min-height:38px}
+.add{padding:8px 12px;font-weight:500}
+</style>
+<details class="settings">
+  <summary>Настройки продуктов</summary>
+  <div class="body">
+    <p>Сколько коробок в ряду и сколько рядов в палете. Изменения сохраняются на этом устройстве.</p>
+    <div class="row head"><span>Название</span><span>В ряду</span><span>Рядов</span><span></span></div>
+    <div id="rows"></div>
+    <button class="add" id="add" type="button">Добавить продукт</button>
+  </div>
+</details>
+</main>
+
+<script>
+(function(){
+  var KEY="pallets.v1";
+  var DEFAULTS=[
+    {name:"сорбет",perRow:6,rows:7},
+    {name:"карамель",perRow:10,rows:5},
+    {name:"крем",perRow:14,rows:8}
+  ];
+  var products=load();
+  var current=0;
+  var expr="";
+
+  function load(){
+    try{
+      var raw=localStorage.getItem(KEY);
+      if(raw){
+        var p=JSON.parse(raw);
+        if(Array.isArray(p)&&p.length) return p;
+      }
+    }catch(e){}
+    return DEFAULTS.map(function(x){return Object.assign({},x)});
+  }
+  function save(){ try{ localStorage.setItem(KEY,JSON.stringify(products)); }catch(e){} }
+
+  function plural(n,one,few,many){
+    var m100=n%100,m10=n%10;
+    if(m100>=11&&m100<=14) return many;
+    if(m10===1) return one;
+    if(m10>=2&&m10<=4) return few;
+    return many;
+  }
+  function el(id){return document.getElementById(id)}
+
+  function renderProducts(){
+    var box=el("products");
+    box.innerHTML="";
+    products.forEach(function(p,i){
+      var b=document.createElement("button");
+      b.type="button";
+      b.className="product";
+      b.setAttribute("aria-pressed",i===current?"true":"false");
+      var name=document.createElement("b");
+      name.textContent=p.name;
+      var small=document.createElement("small");
+      small.textContent=p.perRow+" в ряду · "+p.rows+" рядов · "+(p.perRow*p.rows)+" на палет";
+      b.appendChild(name);b.appendChild(small);
+      b.addEventListener("click",function(){current=i;renderProducts();renderResult();});
+      box.appendChild(b);
+    });
+  }
+
+  function total(){
+    if(!expr) return 0;
+    return expr.split("+").reduce(function(s,t){return s+(t?parseInt(t,10):0)},0);
+  }
+
+  function setTile(id,n,word){
+    var t=el(id);
+    t.querySelector(".n").textContent=n;
+    t.querySelector(".l").textContent=word;
+    t.classList.toggle("zero",n===0);
+  }
+
+  function renderResult(){
+    var p=products[current]||products[0];
+    var boxes=total();
+    var perPallet=p.perRow*p.rows;
+    var pallets=Math.floor(boxes/perPallet);
+    var rest=boxes%perPallet;
+    var rows=Math.floor(rest/p.perRow);
+    var loose=rest%p.perRow;
+
+    var e=el("expr");
+    if(expr){e.textContent=expr;e.classList.remove("empty");e.scrollLeft=e.scrollWidth;}
+    else{e.textContent="Введи коробки";e.classList.add("empty");}
+    el("sum").innerHTML=expr?("Всего коробок: <b>"+boxes+"</b>"):"&nbsp;";
+
+    setTile("t-pallets",pallets,plural(pallets,"палет","палета","палетов"));
+    setTile("t-rows",rows,plural(rows,"ряд","ряда","рядов"));
+    setTile("t-boxes",loose,plural(loose,"коробка","коробки","коробок"));
+
+    var parts=[];
+    if(pallets) parts.push(pallets+" "+plural(pallets,"палет","палета","палетов"));
+    if(rows) parts.push(rows+" "+plural(rows,"ряд","ряда","рядов"));
+    if(loose) parts.push(loose+" "+plural(loose,"коробка","коробки","коробок"));
+    el("says").textContent="Итого: "+(parts.length?parts.join(", "):"0 коробок");
+  }
+
+  function press(k){
+    if(k==="clear"){expr="";}
+    else if(k==="back"){expr=expr.slice(0,-1);}
+    else if(k==="+"){
+      if(expr&&expr.slice(-1)!=="+") expr+="+";
+    }else if(/^[0-9]$/.test(k)){
+      var last=expr.split("+").pop();
+      if(last.length>=7) return;
+      if(last==="0") expr=expr.slice(0,-1);
+      expr+=k;
+    }
+    renderResult();
+  }
+
+  el("pad").addEventListener("click",function(ev){
+    var b=ev.target.closest("[data-k]");
+    if(b) press(b.getAttribute("data-k"));
+  });
+
+  document.addEventListener("keydown",function(ev){
+    var t=ev.target;
+    if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA")) return;
+    if(ev.metaKey||ev.ctrlKey||ev.altKey) return;
+    if(/^[0-9]$/.test(ev.key)||ev.key==="+") press(ev.key);
+    else if(ev.key==="Backspace") press("back");
+    else if(ev.key==="Escape"||ev.key==="Delete") press("clear");
+  });
+
+  function renderSettings(){
+    var box=el("rows");
+    box.innerHTML="";
+    products.forEach(function(p,i){
+      var r=document.createElement("div");
+      r.className="row";
+      r.style.marginBottom="6px";
+      var name=document.createElement("input");
+      name.type="text";name.value=p.name;name.id="name-"+i;
+      name.setAttribute("aria-label","Название продукта");
+      var per=document.createElement("input");
+      per.type="number";per.min="1";per.inputMode="numeric";per.value=p.perRow;per.id="per-"+i;
+      per.setAttribute("aria-label","Коробок в ряду");
+      var rw=document.createElement("input");
+      rw.type="number";rw.min="1";rw.inputMode="numeric";rw.value=p.rows;rw.id="rw-"+i;
+      rw.setAttribute("aria-label","Рядов в палете");
+      var del=document.createElement("button");
+      del.type="button";del.textContent="✕";del.setAttribute("aria-label","Удалить продукт");
+      function commit(){
+        var n=name.value.trim();
+        var a=parseInt(per.value,10),b=parseInt(rw.value,10);
+        if(n) p.name=n;
+        if(a>0) p.perRow=a;
+        if(b>0) p.rows=b;
+        save();renderProducts();renderResult();
+      }
+      name.addEventListener("input",commit);
+      per.addEventListener("input",commit);
+      rw.addEventListener("input",commit);
+      del.addEventListener("click",function(){
+        if(products.length<=1) return;
+        products.splice(i,1);
+        if(current>=products.length) current=products.length-1;
+        save();renderAll();
+      });
+      r.appendChild(name);r.appendChild(per);r.appendChild(rw);r.appendChild(del);
+      box.appendChild(r);
+    });
+  }
+
+  el("add").addEventListener("click",function(){
+    products.push({name:"новый продукт",perRow:10,rows:5});
+    save();renderAll();
+    var last=products.length-1;
+    var f=el("name-"+last);
+    if(f){f.focus();f.select();}
+  });
+
+  function renderAll(){renderProducts();renderSettings();renderResult();}
+  renderAll();
+  if("serviceWorker" in navigator){
+    window.addEventListener("load",function(){
+      navigator.serviceWorker.register("sw.js").catch(function(){});
+    });
+  }
+})();
+</script>
+</body>
+</html>
