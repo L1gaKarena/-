@@ -128,7 +128,7 @@ button,input{font:inherit;color:inherit}
 <details class="settings" id="set-move" hidden>
   <summary>Настройки товаров для перемещения</summary>
   <div class="body">
-    <p>Размеры берутся из накладной. В полях «в коробке» и «в ряду» поставь 0, если они не нужны: тогда этот уровень пропускается. Изменения сохраняются на этом устройстве.</p>
+    <p>Размеры берутся из накладной. Если коробок нет, поставь 0 в «Упаковок в коробке»: тогда число в «Коробок в ряду» считается в упаковках. Изменения сохраняются на этом устройстве.</p>
     <div id="moveRows"></div>
     <button class="add" id="addMove" type="button">Добавить товар</button>
   </div>
@@ -147,9 +147,14 @@ button,input{font:inherit;color:inherit}
   // Размеры выведены из накладной ЦБ-2102 и пометок на ней.
   // pcs: штук в упаковке; perPallet: упаковок в палете; perBox: упаковок в коробке; boxesPerRow: коробок в ряду
   var MOVE_DEFAULTS=[
-    {name:"Батончики 40 г (12 шт)",pcs:12,perPallet:504,perBox:12,boxesPerRow:6},
-    {name:"Пирожное 45 г (любой вкус)",pcs:20,perPallet:420,perBox:6,boxesPerRow:0},
-    {name:"Коктейль клубника-банан 350 г",pcs:6,perPallet:210,perBox:0,boxesPerRow:0}
+    {name:"Батончики 40г (12 шт)",pcs:12,perPallet:504,perBox:12,boxesPerRow:6},
+    {name:"Пирожное 45г (20 шт)",pcs:20,perPallet:420,perBox:6,boxesPerRow:10},
+    {name:"Коктейль 6шт",pcs:6,perPallet:210,perBox:0,boxesPerRow:42},
+    {name:"Коктейль 12шт",pcs:12,perPallet:105,perBox:0,boxesPerRow:21},
+    {name:"ПЭТ 6шт",pcs:6,perPallet:160,perBox:0,boxesPerRow:32},
+    {name:"ПЭТ 12шт",pcs:12,perPallet:80,perBox:0,boxesPerRow:16},
+    {name:"ЖБ 6шт",pcs:6,perPallet:224,perBox:0,boxesPerRow:32},
+    {name:"ЖБ 12шт",pcs:12,perPallet:112,perBox:0,boxesPerRow:16}
   ];
 
   function loadList(key,defaults){
@@ -268,6 +273,9 @@ button,input{font:inherit;color:inherit}
       packsLeft=rest%p.perBox;
       if(p.boxesPerRow>0){rows=Math.floor(bt/p.boxesPerRow);boxes=bt%p.boxesPerRow;}
       else boxes=bt;
+    }else if(p.boxesPerRow>0){
+      rows=Math.floor(rest/p.boxesPerRow);
+      packsLeft=rest%p.boxesPerRow;
     }
     el("sum").innerHTML=expr?("Штук: <b>"+fmt(pieces)+"</b> · упаковок: <b>"+fmt(packs)+"</b>"):"&nbsp;";
     setTiles([
